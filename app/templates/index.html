@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ATC QUEST AI Assistant</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; padding: 40px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { color: #1a73e8; margin-bottom: 30px; text-align: center; }
+        .card { background: white; border-radius: 12px; padding: 25px; margin-bottom: 25px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .card h2 { color: #333; margin-bottom: 20px; border-bottom: 2px solid #1a73e8; padding-bottom: 10px; }
+        textarea, input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+        button { background: #1a73e8; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+        button:hover { background: #1557b0; }
+        .result { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-top: 15px; border-left: 4px solid #1a73e8; }
+        .result h3 { margin-bottom: 10px; color: #1a73e8; }
+        .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; margin: 5px; }
+        .badge-spam { background: #dc3545; color: white; }
+        .badge-toxic { background: #ff6b6b; color: white; }
+        .badge-safe { background: #28a745; color: white; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .row { grid-template-columns: 1fr; } body { padding: 20px; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 ATC QUEST AI Learning Assistant</h1>
+        
+        <div class="row">
+            <div class="card">
+                <h2>📝 Check a Question or Post</h2>
+                <textarea id="textInput" rows="4" placeholder="Type your question or post here..."></textarea>
+                <button onclick="checkText()">🔍 Analyze Text</button>
+                <div id="classifyResult" class="result" style="display:none;"></div>
+            </div>
+            
+            <div class="card">
+                <h2>🚫 Check for Spam / Toxic</h2>
+                <textarea id="moderateInput" rows="4" placeholder="Type a post to check for spam or toxic content..."></textarea>
+                <button onclick="checkModeration()">⚠️ Check Content</button>
+                <div id="moderateResult" class="result" style="display:none;"></div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>📊 Student Learning Insights</h2>
+            <input type="number" id="studentId" placeholder="Enter Student ID (1, 2, or 3)" value="1">
+            <button onclick="getStudentInsights()">📈 Get Insights & Recommendations</button>
+            <div id="studentResult" class="result" style="display:none;"></div>
+        </div>
+        
+        <div class="card">
+            <h2>🚨 Flagged for Human Review</h2>
+            <button onclick="loadFlagged()">🔄 Load Flagged Posts</button>
+            <div id="flaggedResult" class="result" style="display:none;"></div>
+        </div>
+        
+        <!-- 🔐 NEW: Security Panel -->
+        <div class="card">
+            <h2>🔐 Suspicious Login Checker</h2>
+            <button onclick="checkSuspiciousLogins()">🕵️ Check Suspicious Logins</button>
+            <div id="securityResult" class="result" style="display:none;"></div>
+        </div>
+    </div>
+    
+    <script>
+        async function checkText() {
+            const text = document.getElementById('textInput').value;
+            if (!text) { alert('Please enter some text!'); return; }
+            try {
+                const response = await fetch('/api/classify-question', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({text: text})
+                });
+                const data = await response.json();
+                const resultDiv = document.getElementById('classifyResult');
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<h3>📌 Classification Result</h3><p><strong>Topic:</strong> ${data.topic}</p><p><strong>Confidence:</strong> ${(data.confidence_topic * 100).toFixed(0)}%</p><p><strong>Needs Review:</strong> ${data.needs_review_topic ? '⚠️ Yes' : '✅ No'}</p>`;
+            } catch(error) { alert('Error: ' + error); }
+        }
+        
+        async function checkModeration() {
+            const text = document.getElementById('moderateInput').value;
+            if (!text) { alert('Please enter some text!'); return; }
+            try {
+                const response = await fetch('/api/moderate', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({text: text})
+                });
+                const data = await response.json();
+                const resultDiv = document.getElementById('moderateResult');
+                resultDiv.style.display = 'block';
+                let spamHtml = data.is_spam ? '<span class="badge badge-spam">🚫 SPAM</span>' : '<span class="badge badge-safe">✅ Not Spam</span>';
+                let toxicHtml = data.is_toxic ? '<span class="badge badge-toxic">⚠️ TOXIC</span>' : '<span class="badge badge-safe">✅ Safe</span>';
+                resultDiv.innerHTML = `<h3>🔍 Moderation Result</h3><div>${spamHtml} ${toxicHtml}</div><p><strong>Spam Confidence:</strong> ${(data.confidence_spam * 100).toFixed(0)}%</p><p><strong>Toxic Confidence:</strong> ${(data.confidence_toxic * 100).toFixed(0)}%</p><p><strong>Needs Review:</strong> ${data.needs_review ? '⚠️ Yes' : '✅ No'}</p>`;
+            } catch(error) { alert('Error: ' + error); }
+        }
+        
+        async function getStudentInsights() {
+            const studentId = document.getElementById('studentId').value;
+            if (!studentId) { alert('Please enter Student ID (1, 2, or 3)'); return; }
+            try {
+                const weakResponse = await fetch(`/api/weak-topics/${studentId}`);
+                const weakData = await weakResponse.json();
+                const recResponse = await fetch(`/api/recommendations/${studentId}`);
+                const recData = await recResponse.json();
+                const resultDiv = document.getElementById('studentResult');
+                resultDiv.style.display = 'block';
+                let weakHtml = '<h3>📉 Weak Topics</h3><ul>';
+                if (weakData.weak_topics && weakData.weak_topics.length > 0) {
+                    weakData.weak_topics.forEach(topic => { weakHtml += `<li><strong>${topic.topic}</strong>: Score ${(topic.score * 100).toFixed(0)}%</li>`; });
+                    weakHtml += '</ul>';
+                } else { weakHtml = '<p>✅ No weak topics! Great job!</p>'; }
+                let recHtml = '<h3>🎯 Recommendations</h3>';
+                if (recData.recommendations && recData.recommendations.length > 0) {
+                    recData.recommendations.forEach(rec => { recHtml += `<div style="margin:10px 0;padding:10px;background:#e8f0fe;border-radius:8px;"><strong>📚 ${rec.topic}</strong> [${rec.priority} Priority]<br><small>${rec.reason}</small></div>`; });
+                } else { recHtml += '<p>🎉 Student is doing great!</p>'; }
+                resultDiv.innerHTML = `<h3>👨‍🎓 ${weakData.student_name || 'Student'}</h3>${weakHtml}${recHtml}`;
+            } catch(error) { alert('Error: ' + error); }
+        }
+        
+        async function loadFlagged() {
+            const flaggedPosts = [
+                { id: 1, text: "Get rich quick!!! Buy now!!!", reason: "High spam probability", confidence: 0.65 },
+                { id: 2, text: "You are so stupid", reason: "Toxic content detected", confidence: 0.70 }
+            ];
+            const resultDiv = document.getElementById('flaggedResult');
+            resultDiv.style.display = 'block';
+            let html = '<h3>📋 Posts Needing Human Review</h3><ul>';
+            flaggedPosts.forEach(post => { html += `<li style="margin:10px 0;padding:10px;background:#fff3cd;border-radius:5px;"><strong>Post:</strong> "${post.text}"<br><strong>Reason:</strong> ${post.reason}<br><button onclick="approvePost(${post.id})" style="margin-top:5px;padding:5px 10px;background:#28a745;">✅ Approve</button> <button onclick="rejectPost(${post.id})" style="padding:5px 10px;background:#dc3545;">❌ Reject</button></li>`; });
+            html += '</ul>';
+            resultDiv.innerHTML = html;
+        }
+        
+        function approvePost(id) { alert(`Post ${id} approved!`); loadFlagged(); }
+        function rejectPost(id) { alert(`Post ${id} rejected!`); loadFlagged(); }
+        
+        // 🆕 Suspicious Login Checker Function
+        async function checkSuspiciousLogins() {
+            try {
+                const statsResponse = await fetch('/api/login-stats');
+                const statsData = await statsResponse.json();
+                
+                const suspiciousResponse = await fetch('/api/suspicious-logins');
+                const suspiciousData = await suspiciousResponse.json();
+                
+                const resultDiv = document.getElementById('securityResult');
+                resultDiv.style.display = 'block';
+                
+                let html = `
+                    <h3>📊 Login Statistics</h3>
+                    <ul>
+                        <li>Total Logins: ${statsData.total_logins}</li>
+                        <li>Failed Logins: ${statsData.failed_logins}</li>
+                        <li>Successful Logins: ${statsData.success_logins}</li>
+                        <li>Suspicious Users Detected: ${statsData.suspicious_users}</li>
+                    </ul>
+                    <h3>🚨 Suspicious Logins</h3>
+                `;
+                
+                if (suspiciousData.suspicious_logins && suspiciousData.suspicious_logins.length > 0) {
+                    suspiciousData.suspicious_logins.forEach(s => {
+                        html += `
+                            <div style="margin:10px 0;padding:10px;background:#fff3cd;border-radius:8px;border-left:4px solid #dc3545;">
+                                <strong>👤 ${s.username}</strong> 
+                                <span style="background:#dc3545;color:white;padding:2px 10px;border-radius:12px;font-size:12px;">${s.severity}</span><br>
+                                <small>${s.failed_attempts} failed attempts in ${s.time_window_minutes} minutes</small><br>
+                                <small>IP Addresses: ${s.ip_addresses.join(', ')}</small>
+                            </div>
+                        `;
+                    });
+                } else {
+                    html += '<p>✅ No suspicious logins detected!</p>';
+                }
+                
+                resultDiv.innerHTML = html;
+            } catch(error) {
+                alert('Error: ' + error);
+            }
+        }
+    </script>
+</body>
+</html>
